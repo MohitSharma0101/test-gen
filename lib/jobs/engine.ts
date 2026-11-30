@@ -22,7 +22,7 @@ import { getJobHandler } from "./registry";
  * - Cancel: the slice stops before its next item.
  */
 const SLICE_MS = 20_000;
-const LOCK_MS = 90_000; // > a slice, < the 300 s function limit
+const LOCK_MS = 90_000; // > a slice and its 60 s function limit, so a live slice keeps it
 const STALE_MS = 2 * 60_000;
 const MAX_STALLS = 3;
 const MAX_FAILED = 100;
