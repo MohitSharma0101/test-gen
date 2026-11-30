@@ -7,6 +7,7 @@ import {
   CheckCheckIcon,
   ChevronLeftIcon,
   ClockIcon,
+  CopyIcon,
   EllipsisVerticalIcon,
   HeartIcon,
   ImageOffIcon,
@@ -58,6 +59,23 @@ const dayLabel = (iso: string) => {
 const shortWhen = (iso: string) => (dayLabel(iso) === "Today" ? timeLabel(iso) : dayLabel(iso));
 
 type TThreads = { threads: TThread[]; unread: number };
+
+const fullWhen = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: IST, day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Clipboard, with the old select-and-copy fallback for browsers without it. */
+const copyText = async (text: string) => {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("copy failed");
+};
 
 /**
  * "Android 10 · Chrome 157 · 360×800" from a bug report's raw browser string,
@@ -122,6 +140,7 @@ const Bubble = memo(function Bubble({
   animate,
   onRetry,
   onOpenImage,
+  onCopy,
 }: {
   m: TChatMessage;
   first: boolean;
@@ -130,6 +149,7 @@ const Bubble = memo(function Bubble({
   animate: boolean;
   onRetry: (id: string) => void;
   onOpenImage: (images: TChatMessage["images"], index: number) => void;
+  onCopy: (id: string) => void;
 }) {
   // Here the staff side is "mine", on the right.
   const mine = m.from === "staff";
@@ -179,7 +199,8 @@ const Bubble = memo(function Bubble({
           <p className="whitespace-pre-wrap break-words">{m.message}</p>
         </div>
       )}
-      {(last || pending) && (
+      {/* Every student message gets this row, for its Copy button. */}
+      {(last || pending || !mine) && (
         <span className="mt-1 flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
           {pending === "sending" ? (
             <>
@@ -191,7 +212,17 @@ const Bubble = memo(function Bubble({
             </button>
           ) : (
             <>
-              {timeLabel(m.createdAt)}
+              {(last || !mine) && timeLabel(m.createdAt)}
+              {!mine && (
+                <button
+                  type="button"
+                  onClick={() => onCopy(m._id)}
+                  aria-label="Copy for Claude"
+                  className="ml-1 flex min-h-8 items-center gap-1 rounded-full px-2 font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted"
+                >
+                  <CopyIcon className="size-3.5" /> Copy
+                </button>
+              )}
               {mine && m.seen && (
                 <span className="flex items-center gap-0.5 text-brand">
                   <CheckCheckIcon className="size-3.5" /> Seen
@@ -216,6 +247,43 @@ function ChatPane({ userId, onBack }: { userId: string; onBack: () => void }) {
   const [text, setText] = useState("");
   const [viewer, setViewer] = useState<{ images: TChatMessage["images"]; index: number | null }>({ images: [], index: null });
   const openImage = useCallback((images: TChatMessage["images"], index: number) => setViewer({ images, index }), []);
+
+  // One student message as plain text to paste into a Claude session, in
+  // place of screenshots of it: who, when, what, the device for a bug, image
+  // links and the few messages before it for context.
+  const copyForClaude = useCallback(
+    (id: string) => {
+      const all = data?.messages ?? [];
+      const at = all.findIndex((x) => x._id === id);
+      const m = all[at];
+      if (!m) return;
+      const who = (x: TChatMessage) => (x.from === "staff" ? "You" : data?.name ?? "Student");
+      const lines = [
+        "Suggestion box message (Education+ student app)",
+        `Student: ${data?.name ?? "Student"} (user id ${userId})`,
+        `Sent: ${fullWhen(m.createdAt)} IST`,
+        m.type && `Type: ${TYPE_META[m.type].label}`,
+        m.context && `Device: ${deviceLabel(m.context)}`,
+        m.context?.ua && `Browser: ${m.context.ua}`,
+        "",
+        "Message:",
+        m.message,
+        m.images.length > 0 && ["", "Images:", ...m.images.map((img, i) => `${i + 1}. ${img.url}`)].join("\n"),
+      ];
+      const earlier = all.slice(Math.max(0, at - 4), at);
+      if (earlier.length) {
+        lines.push("", "Earlier in this chat (oldest first):");
+        for (const x of earlier) {
+          const text = x.message.length > 300 ? `${x.message.slice(0, 300)}…` : x.message;
+          lines.push(`- ${who(x)}, ${fullWhen(x.createdAt)}: ${text.replace(/\s*\n\s*/g, " ")}${x.images.length ? ` [${x.images.length} image(s)]` : ""}`);
+        }
+      }
+      copyText(lines.filter((l) => l !== undefined && l !== false && l !== null).join("\n"))
+        .then(() => toast.success("Copied. Paste it into Claude"))
+        .catch(() => toast.error("Couldn't copy. Select the text instead."));
+    },
+    [data, userId]
+  );
   const [pending, setPending] = useState<Record<string, "sending" | "failed">>({});
   const bodies = useRef<Record<string, string>>({});
   const listRef = useRef<HTMLDivElement>(null);
@@ -335,6 +403,7 @@ function ChatPane({ userId, onBack }: { userId: string; onBack: () => void }) {
                       animate={!!seenIds.current && !seenIds.current.has(m._id)}
                       onRetry={(id) => bodies.current[id] && deliver(id, bodies.current[id])}
                       onOpenImage={openImage}
+                      onCopy={copyForClaude}
                     />
                   );
                 })}

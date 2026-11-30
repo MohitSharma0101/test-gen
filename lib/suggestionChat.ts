@@ -17,6 +17,8 @@ export type TChatMessage = {
   staffName?: string;
   /** Staff messages: the student has read it. Student messages: the developer has. */
   seen: boolean;
+  /** Bug reports: the student's browser and screen (staff app only). */
+  context?: { ua?: string; screen?: string };
 };
 
 export type TSuggestionDoc = {
@@ -30,6 +32,7 @@ export type TSuggestionDoc = {
   staffName?: string;
   reply?: { text?: string; at?: Date | string } | null;
   replySeen?: boolean;
+  context?: { ua?: string; screen?: string };
 };
 
 const iso = (d: Date | string | undefined) => new Date(d ?? 0).toISOString();
@@ -53,6 +56,7 @@ export const toChatMessages = (docs: TSuggestionDoc[]): TChatMessage[] => {
       createdAt: iso(d.createdAt),
       staffName: staff ? d.staffName : undefined,
       seen: staff ? !!d.replySeen : d.status === "done",
+      context: !staff && d.context?.ua ? { ua: d.context.ua, screen: d.context.screen } : undefined,
     });
     if (!staff && d.reply?.text) {
       out.push({
