@@ -24,18 +24,20 @@ export const mcqKeyOption = (ans?: string): string | null => {
 
 export const isNumericalTags = (tags?: string[]) => !!tags?.includes(TAG.NUMERICAL);
 
+/** What the right format is, said in words (never the raw text, which the
+ * preview shows formatted and so would not match what the teacher sees). */
+export const MCQ_KEY_FORMAT =
+  "Start the answer with only the correct option in brackets, like (a), (b), (c) or (d). Nothing before it, and no bold or italics.";
+
 /**
- * Why this MCQ answer would mark everyone wrong, in words for a teacher, or
- * null when it is fine. A missing answer is not reported here: the screens
- * already show "No answer", and a question can be saved before its answer.
+ * Whether this MCQ answer is in the wrong format: one message for every case,
+ * the format flagged and the right one explained. A missing answer is not
+ * reported here: the screens already show "No answer", and a question can be
+ * saved before its answer.
  */
 export const mcqKeyProblem = (ans?: string): string | null => {
   if (!ans?.trim() || mcqKeyOption(ans)) return null;
-  const line = firstLine(ans);
-  if (/^[(\[{]\s*[)\]}]/.test(line)) return "The answer's bracket is empty. Put the option inside it, like (a).";
-  if (!line) return "The answer's first line is blank. Start it with the option, like (a).";
-  const shown = line.length > 24 ? `${line.slice(0, 24)}…` : line;
-  return `The answer must start with the option, like (a). It starts with "${shown}".`;
+  return `Wrong answer format. ${MCQ_KEY_FORMAT}`;
 };
 
 /** The same check for a question as saved: skipped for Numerical questions. */

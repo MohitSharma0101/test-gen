@@ -17,7 +17,7 @@ import useBooks from "@/hooks/useBooks";
 import useChapters from "@/hooks/useChapters";
 import { useCourses } from "@/hooks/useCourses";
 import { extractItemsArray } from "@/lib/mdUtils";
-import { mcqKeyProblem } from "@/lib/answerKey";
+import { MCQ_KEY_FORMAT, mcqKeyProblem } from "@/lib/answerKey";
 import { cn, courseLabel } from "@/lib/utils";
 import type { TQuestion } from "@/models/Question";
 import { uploadQuestionsInBatch } from "@/service/core.service";
@@ -185,12 +185,12 @@ const UploadPage = () => {
           {keyProblems.length > 0 && (
             <div role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
               <p className="font-semibold">
-                {keyProblems.length} answer{keyProblems.length === 1 ? " doesn't" : "s don't"} start with an option, like (a):{" "}
+                {keyProblems.length} answer{keyProblems.length === 1 ? " is" : "s are"} in the wrong format:{" "}
                 {keyProblems.slice(0, 8).map((x) => `Q${x.n}`).join(", ")}
                 {keyProblems.length > 8 ? ` and ${keyProblems.length - 8} more` : ""}
               </p>
               <p className="mt-0.5">
-                Marking reads only the option at the start of the answer, so every student would be marked wrong on {keyProblems.length === 1 ? "it" : "them"}. Fix the answer file and add it again, or choose the Numerical tag if these are numerical questions. Each one is marked in red in the preview below.
+                {MCQ_KEY_FORMAT} Fix the answer file and add it again, or choose the Numerical tag if these are numerical questions.
               </p>
             </div>
           )}
@@ -310,7 +310,7 @@ const UploadPage = () => {
                   {q.ans ? <Markdown text={q.ans} /> : <span className="text-sm font-medium text-amber-700">No answer</span>}
                 </div>
                 {badKey.has(index + 1) && (
-                  <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 print:hidden">{badKey.get(index + 1)}</p>
+                  <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 print:hidden">Wrong answer format</p>
                 )}
               </li>
             ))}

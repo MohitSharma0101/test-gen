@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbConnect } from "@/lib/dbUtils";
 import Question, { TQuestion } from "@/models/Question";
-import { questionKeyProblem } from "@/lib/answerKey";
+import { MCQ_KEY_FORMAT, questionKeyProblem } from "@/lib/answerKey";
 
 export const POST = async (request: NextRequest) => {
   try {
@@ -27,7 +27,7 @@ export const POST = async (request: NextRequest) => {
       return NextResponse.json(
         {
           status: "error",
-          error: `Nothing was saved. ${bad.length === 1 ? "This answer doesn't" : "These answers don't"} start with an option, like (a): ${list}${bad.length > 10 ? ` and ${bad.length - 10} more` : ""}. ${bad[0].problem}`,
+          error: `Nothing was saved. Wrong answer format in ${list}${bad.length > 10 ? ` and ${bad.length - 10} more` : ""}. ${MCQ_KEY_FORMAT}`,
         },
         { status: 400 }
       );
