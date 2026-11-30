@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { dbConnect } from "@/lib/dbUtils";
 import Question, { TQuestion } from "@/models/Question";
+import { MCQ_KEY_FORMAT, questionKeyProblem } from "@/lib/answerKey";
 
 export const POST = async (request: NextRequest) => {
   try {
@@ -13,6 +14,22 @@ export const POST = async (request: NextRequest) => {
           error: "All fields are required.",
         },
         { status: 500 }
+      );
+    }
+
+    // The upload screen stops these first; this keeps any other caller from
+    // saving an MCQ answer marking can't read (every student marked wrong).
+    const bad = (questions as TQuestion[])
+      .map((q, i) => ({ n: i + 1, problem: questionKeyProblem(q) }))
+      .filter((x) => x.problem);
+    if (bad.length) {
+      const list = bad.slice(0, 10).map((x) => `Q${x.n}`).join(", ");
+      return NextResponse.json(
+        {
+          status: "error",
+          error: `Nothing was saved. Wrong answer format in ${list}${bad.length > 10 ? ` and ${bad.length - 10} more` : ""}. ${MCQ_KEY_FORMAT}`,
+        },
+        { status: 400 }
       );
     }
 

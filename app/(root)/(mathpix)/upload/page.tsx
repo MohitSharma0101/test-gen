@@ -11,12 +11,13 @@ import PreviewButtonV2 from "@/components/ui/preview-button-v2";
 import SelectCompact from "@/components/ui/select-compact";
 import { EmptyState } from "@/components/ui/state-message";
 import { toast } from "@/components/ui/use-toast";
-import { MARKS } from "@/data/const";
+import { MARKS, TAG } from "@/data/const";
 import { ROUTE_GROUPS } from "@/data/routes";
 import useBooks from "@/hooks/useBooks";
 import useChapters from "@/hooks/useChapters";
 import { useCourses } from "@/hooks/useCourses";
 import { extractItemsArray } from "@/lib/mdUtils";
+import { MCQ_KEY_FORMAT, mcqKeyProblem } from "@/lib/answerKey";
 import { cn, courseLabel } from "@/lib/utils";
 import type { TQuestion } from "@/models/Question";
 import { uploadQuestionsInBatch } from "@/service/core.service";
@@ -82,7 +83,21 @@ const UploadPage = () => {
   const withMarks = useMemo(() => questions.map((q) => ({ ...q, mark })), [questions, mark]);
   const mismatch = source === "separate" && qItems.length > 0 && aItems.length > 0 && qItems.length !== aItems.length;
 
-  const missing = !questions.length ? "Add a question file" : !chapter ? "Pick a chapter to save into" : "";
+  // MCQ answers marking can't read (an empty "()", text before the option):
+  // every student who answers would be marked wrong. Numerical uploads skip it.
+  const keyProblems = useMemo(
+    () => (tag === TAG.NUMERICAL ? [] : questions.map((q, i) => ({ n: i + 1, problem: mcqKeyProblem(q.ans) })).filter((x) => x.problem)),
+    [questions, tag]
+  );
+  const badKey = new Map(keyProblems.map((x) => [x.n, x.problem as string]));
+
+  const missing = !questions.length
+    ? "Add a question file"
+    : !chapter
+      ? "Pick a chapter to save into"
+      : keyProblems.length
+        ? `Fix ${keyProblems.length} answer${keyProblems.length === 1 ? "" : "s"} first`
+        : "";
 
   const onUpload = async () => {
     if (missing || uploading) return;
@@ -167,6 +182,18 @@ const UploadPage = () => {
               }}
             />
           </div>
+          {keyProblems.length > 0 && (
+            <div role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800">
+              <p className="font-semibold">
+                {keyProblems.length} answer{keyProblems.length === 1 ? " is" : "s are"} in the wrong format:{" "}
+                {keyProblems.slice(0, 8).map((x) => `Q${x.n}`).join(", ")}
+                {keyProblems.length > 8 ? ` and ${keyProblems.length - 8} more` : ""}
+              </p>
+              <p className="mt-0.5">
+                {MCQ_KEY_FORMAT} Fix the answer file and add it again, or choose the Numerical tag if these are numerical questions.
+              </p>
+            </div>
+          )}
           {mismatch && (
             <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
               {qItems.length} questions but {aItems.length} answers: check that they line up in the preview.
@@ -282,6 +309,9 @@ const UploadPage = () => {
                   <strong>Ans:</strong>
                   {q.ans ? <Markdown text={q.ans} /> : <span className="text-sm font-medium text-amber-700">No answer</span>}
                 </div>
+                {badKey.has(index + 1) && (
+                  <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-700 print:hidden">Wrong answer format</p>
+                )}
               </li>
             ))}
           </ol>

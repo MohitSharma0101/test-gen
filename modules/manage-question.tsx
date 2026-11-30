@@ -1,5 +1,6 @@
 "use client";
 
+import { questionKeyProblem } from "@/lib/answerKey";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -427,6 +428,7 @@ export default function ManageQuestion() {
           onOpenChange={(o) => !o && setAction(undefined)}
           title={action.kind === "question" ? "Edit question" : action.q.ans ? "Edit answer" : "Add answer"}
           text={action.kind === "question" ? action.q.text : action.q.ans}
+          validate={action.kind === "answer" ? (ans) => questionKeyProblem({ ans, tags: action.q.tags }) : undefined}
           onSave={(text) => {
             updateQuestion(action.kind === "question" ? { id: action.q._id, text } : { id: action.q._id, ans: text });
             setAction(undefined);

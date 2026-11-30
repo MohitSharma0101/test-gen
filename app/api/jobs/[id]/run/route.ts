@@ -5,7 +5,9 @@ import { isJobSecret, runJobSlice } from "@/lib/jobs/engine";
 
 // One slice of a background job. Server-to-server only (lib/jobs/engine.ts).
 // Replies at once and works in the background, so the slice that kicked this
-// one isn't kept alive (and billed) while it waits.
+// one isn't kept alive (and billed) while it waits. 60 s, the Hobby plan's
+// limit without Fluid compute (a higher value fails the deploy): a slice
+// works for ~20 s (SLICE_MS) and hands on, so it never needs more.
 export const maxDuration = 60;
 
 export const POST = async (req: NextRequest, { params }: { params: { id: string } }) => {

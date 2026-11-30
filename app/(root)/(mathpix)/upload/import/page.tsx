@@ -151,7 +151,16 @@ export default function ImportQuestionsPage() {
       const data = JSON.parse(await f.text()) as TImportFile;
       if (!Array.isArray(data?.questions) || !String(data.format ?? "").startsWith("eplus-pyq-import")) throw new Error("This isn't a file from the Export questions bookmarklet");
       setFile(data);
-      setRows(data.questions.map((q) => ({ ...q, include: true, key: q.answerKey ?? "", keyFrom: q.answerKey ? q.keySource || "stated" : "" })));
+      setRows(
+        data.questions.map((q) => {
+          // An MCQ key from the file must be one option (a-d or 1-4): anything
+          // else would be saved as a key marking can't read, so it is left
+          // for the teacher to pick instead.
+          const stated = (q.answerKey ?? "").trim().toLowerCase();
+          const key = q.type === "MCQ" ? ({ a: "a", b: "b", c: "c", d: "d", "1": "a", "2": "b", "3": "c", "4": "d" } as Record<string, string>)[stated.replace(/[()]/g, "")] ?? "" : stated;
+          return { ...q, include: true, key, keyFrom: key ? q.keySource || "stated" : "" };
+        })
+      );
       if (data.subject && subjects?.includes(data.subject)) setSubject(data.subject);
       setChapterId(undefined);
     } catch (err) {
