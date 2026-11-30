@@ -1,4 +1,5 @@
 import { recheckSchedulesForQuestion } from "@/lib/recheck";
+import { questionKeyProblem } from "@/lib/answerKey";
 import { NextRequest, NextResponse } from "next/server";
 import { dbConnect } from "@/lib/dbUtils";
 import { jsonRevalidated } from "@/lib/httpCache";
@@ -94,6 +95,11 @@ export const POST = async (request: NextRequest) => {
       );
     }
 
+    const problem = questionKeyProblem({ ans });
+    if (problem) {
+      return NextResponse.json({ status: "error", error: problem }, { status: 400 });
+    }
+
     await dbConnect();
 
     const newQuestion = new Question({ ans, chapter, text });
@@ -127,6 +133,16 @@ export const PUT = async (request: NextRequest) => {
     }
 
     await dbConnect();
+
+    // A new answer is checked against the question's own Numerical tag (or the
+    // tags sent with it). Edits that leave the answer alone are not checked.
+    if (ans) {
+      const current = tags ? null : await Question.findById(id).select("tags").lean<{ tags?: string[] }>();
+      const problem = questionKeyProblem({ ans, tags: tags ?? current?.tags });
+      if (problem) {
+        return NextResponse.json({ status: "error", error: problem }, { status: 400 });
+      }
+    }
 
     const questionObj: TQuestion = {};
     if (ans) questionObj.ans = ans;

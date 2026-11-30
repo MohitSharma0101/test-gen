@@ -10,6 +10,9 @@ import { cn } from "@/lib/utils";
 type Props = {
   text?: string;
   onSave?: (text: string) => void;
+  // Checked on Save: a message keeps the window open and shows it, with the
+  // text untouched, instead of saving.
+  validate?: (text: string) => string | null;
   // Window title, e.g. "Edit question"
   title?: string;
   className?: string;
@@ -23,7 +26,8 @@ type Props = {
 // Editing markdown needs room, so it opens in the document window: full
 // screen on phones, a large centred window on desktop. Closing with unsaved
 // changes (X, Escape, back button) asks first instead of losing them.
-const EditMarkdownSheet = ({ text, onSave, title = "Edit text", children, className, open: openProp, onOpenChange }: Props) => {
+const EditMarkdownSheet = ({ text, onSave, validate, title = "Edit text", children, className, open: openProp, onOpenChange }: Props) => {
+  const [error, setError] = useState<string | null>(null);
   const [innerOpen, setInnerOpen] = useState(false);
   const controlled = openProp !== undefined;
   const open = controlled ? openProp : innerOpen;
@@ -73,6 +77,10 @@ const EditMarkdownSheet = ({ text, onSave, title = "Edit text", children, classN
                 Discard
               </Button>
             </div>
+          ) : error ? (
+            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-800">
+              {error}
+            </p>
           ) : undefined
         }
       >
@@ -81,6 +89,9 @@ const EditMarkdownSheet = ({ text, onSave, title = "Edit text", children, classN
             defaultText={text}
             onDirtyChange={setDirty}
             onSave={(value) => {
+              const problem = validate?.(value) ?? null;
+              setError(problem);
+              if (problem) return;
               onSave?.(value);
               close();
             }}
